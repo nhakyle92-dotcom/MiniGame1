@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Mini Game Sinh Nhật</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+}
+#game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    background:url('BauTroi.png') center/cover;
+}
+
+/* ==== CHARACTERS ==== */
+.character{
+    position:absolute;
+    bottom:80px;
+    width:160px;
+    height:200px;
+    background-size:contain;
+    background-repeat:no-repeat;
+}
+#witch{
+    width:180px;
+    height:220px;
+    background:url('phuthuy.png') no-repeat center/contain;
+    display:none;
+}
+
+/* ==== GROUND ==== */
+#ground{
+    position:absolute;
+    bottom:0;
+    width:100%;
+    height:80px;
+    background:url('dat.png') repeat-x;
+}
+
+/* ==== GIFTS ==== */
+.gift{
+    position:absolute;
+    bottom:90px;
+    font-size:48px;
+}
+
+/* ==== LOVE BAR ==== */
+#loveBar{
+    position:fixed;
+    top:20px;
+    left:20px;
+    width:300px;
+    height:25px;
+    border:2px solid hotpink;
+    background:white;
+}
+#loveFill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(to right,pink,hotpink);
+}
+#loveText{
+    position:fixed;
+    top:20px;
+    left:340px;
+    font-weight:bold;
+}
+
+/* ==== HOUSE ==== */
+#house{
+    position:absolute;
+    bottom:80px;
+    right:100px;
+    width:320px;
+    display:none;
+}
+
+/* ==== DIALOG ==== */
+#dialog{
+    position:fixed;
+    bottom:230px;
+    left:50%;
+    transform:translateX(-50%);
+    background:rgba(0,0,0,.8);
+    color:white;
+    padding:20px 30px;
+    border-radius:14px;
+    font-size:20px;
+    display:none;
+    text-align:center;
+}
+
+/* ==== FINAL GIFT ==== */
+#finalGift{
+    position:fixed;
+    left:50%;
+    top:55%;
+    transform:translate(-50%,-50%) scale(0.1);
+    font-size:180px;
+    display:none;
+    cursor:pointer;
+    transition:transform 2s;
+}
+#openText{
+    position:fixed;
+    top:70%;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:26px;
+    color:white;
+    display:none;
+}
+
+/* ==== SCREENS ==== */
+.screen{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.85);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:white;
+    z-index:999;
+}
+button{
+    font-size:20px;
+    padding:12px 28px;
+    margin:10px;
+    cursor:pointer;
+}
+
+/* ==== MOBILE CONTROLS ==== */
+#mobileControls{
+    position:fixed;
+    bottom:20px;
+    width:100%;
+    display:flex;
+    justify-content:space-between;
+    z-index:1000;
+}
+#leftRight{
+    display:flex;
+    gap:10px; /* hai nút gần nhau */
+    margin-left:20px;
+}
+.btn{
+    width:70px;
+    height:70px;
+    background:rgba(255,255,255,0.3);
+    border-radius:50%;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:30px;
+    user-select:none;
+    touch-action: none;
+}
+#jumpBtn{
+    margin-right:20px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- ==== CHOOSE SCREEN ==== -->
+<div id="chooseScreen" class="screen">
+    <h1>💖 Chọn nhân vật</h1>
+    <button onclick="choose('Thanh Vy')">Thanh Vy</button>
+    <button onclick="choose('Tuyết Vy')">Tuyết Vy</button>
+</div>
+
+<div id="game">
+    <div id="loveBar"><div id="loveFill"></div></div>
+    <div id="loveText">0%</div>
+
+    <div id="player" class="character"></div>
+    <div id="witch" class="character"></div>
+    <img id="house" src="nha.png">
+
+    <div id="dialog"></div>
+    <div id="finalGift">🎁</div>
+    <div id="openText">✨ Bấm vào để mở ✨</div>
+
+    <div id="ground"></div>
+</div>
+
+<div id="endScreen" class="screen" style="display:none">
+    <h1 id="wishText"></h1>
+    <div style="font-size:90px">🎂🎆</div>
+</div>
+
+<audio id="music" src="happy_birthday.mp3"></audio>
+
+<!-- ==== MOBILE CONTROLS ==== -->
+<div id="mobileControls">
+    <div id="leftRight">
+        <div id="leftBtn" class="btn">◀️</div>
+        <div id="rightBtn" class="btn">▶️</div>
+    </div>
+    <div id="jumpBtn" class="btn">⬆️</div>
+</div>
+
+<script>
+const player=document.getElementById("player");
+const witch=document.getElementById("witch");
+const house=document.getElementById("house");
+const dialog=document.getElementById("dialog");
+const loveFill=document.getElementById("loveFill");
+const loveText=document.getElementById("loveText");
+const finalGift=document.getElementById("finalGift");
+const openText=document.getElementById("openText");
+const music=document.getElementById("music");
+
+let x=50, love=0;
+let left=false, right=false, jump=false;
+let gifts=[], chosen="";
+let storyStarted=false;
+
+/* ==== CHOOSE ==== */
+function choose(name){
+    chosen=name;
+    player.style.backgroundImage=
+        name==="Thanh Vy"?"url('ThanhVy.png')":"url('TuyetVy.png')";
+    document.getElementById("chooseScreen").style.display="none";
+    startGame();
+}
+
+/* ==== GAME SETUP ==== */
+function startGame(){
+    for(let i=0;i<5;i++){
+        let g=document.createElement("div");
+        g.className="gift";
+        g.innerText="🎁";
+        g.style.left=300+i*260+"px";
+        document.getElementById("game").appendChild(g);
+        gifts.push(g);
+    }
+    requestAnimationFrame(update);
+}
+
+/* ==== KEYBOARD CONTROLS ==== */
+document.addEventListener("keydown",e=>{
+    if(e.key==="a"||e.key==="ArrowLeft") left=true;
+    if(e.key==="d"||e.key==="ArrowRight") right=true;
+    if(e.key===" "||e.key==="ArrowUp") jump=true;
+});
+document.addEventListener("keyup",e=>{
+    if(e.key==="a"||e.key==="ArrowLeft") left=false;
+    if(e.key==="d"||e.key==="ArrowRight") right=false;
+    if(e.key===" "||e.key==="ArrowUp") jump=false;
+});
+
+/* ==== MOBILE BUTTONS ==== */
+function setBtnState(btn, state){
+    btn.addEventListener("touchstart", e=>{
+        e.preventDefault();
+        state(true);
+    });
+    btn.addEventListener("touchend", e=>{
+        e.preventDefault();
+        state(false);
+    });
+}
+setBtnState(document.getElementById("leftBtn"), v => left=v);
+setBtnState(document.getElementById("rightBtn"), v => right=v);
+setBtnState(document.getElementById("jumpBtn"), v => jump=v);
+
+/* ==== UPDATE LOOP ==== */
+let isJumping=false;
+let bottomBase=80;
+function update(){
+    // left/right movement
+    if(left) x-=4;
+    if(right) x+=4;
+    x=Math.max(0, Math.min(window.innerWidth-160, x));
+
+    // jump
+    if(jump && !isJumping){
+        isJumping=true;
+        let up=0;
+        let upInterval=setInterval(()=>{
+            if(up<120){
+                up+=8;
+                player.style.bottom=bottomBase+up+"px";
+            }else{
+                clearInterval(upInterval);
+                let downInterval=setInterval(()=>{
+                    if(up>0){
+                        up-=8;
+                        player.style.bottom=bottomBase+up+"px";
+                    }else{
+                        clearInterval(downInterval);
+                        isJumping=false;
+                    }
+                },16);
+            }
+        },16);
+    }
+
+    player.style.left=x+"px";
+
+    // collect gifts
+    gifts.forEach((g,i)=>{
+        if(g && Math.abs(x-g.offsetLeft)<60){
+            love+=20;
+            loveFill.style.width=love+"%";
+            loveText.innerText=love+"%";
+            g.remove();
+            gifts[i]=null;
+        }
+    });
+
+    // show house
+    if(love>=100){
+        house.style.display="block";
+        if(x>window.innerWidth-420 && !storyStarted){
+            x=window.innerWidth-420;
+            storyStarted=true;
+            startStory();
+            return;
+        }
+    }
+
+    requestAnimationFrame(update);
+}
+
+/* ==== STORY ==== */
+function startStory(){
+    let wx=window.innerWidth-200;
+    witch.style.display="block";
+    witch.style.left=wx+"px";
+
+    let walk=setInterval(()=>{
+        wx-=3;
+        witch.style.left=wx+"px";
+        if(wx<=x+150){
+            clearInterval(walk);
+            showDialog("Ta là pháp sư QuynhQuynh!\nHãy đi theo ta!");
+            setTimeout(goIntoHouse,3500);
+        }
+    },16);
+}
+
+function goIntoHouse(){
+    dialog.style.display="none";
+    let target=window.innerWidth-200;
+    let walk=setInterval(()=>{
+        x+=3;
+        let wx=parseInt(witch.style.left)+3;
+        player.style.left=x+"px";
+        witch.style.left=wx+"px";
+        if(x>=target){
+            clearInterval(walk);
+            player.style.display="none";
+            witch.style.display="none";
+            house.style.display="none";
+            setTimeout(scene2,500);
+        }
+    },16);
+}
+
+/* ==== DIALOG TYPE ==== */
+function showDialog(text){
+    dialog.style.display="block";
+    dialog.innerHTML="";
+    let i=0;
+    let type=setInterval(()=>{
+        dialog.innerHTML+=(text[i]==="\n"? "<br>": text[i]);
+        i++;
+        if(i>=text.length) clearInterval(type);
+    },70);
+}
+
+/* ==== SCENE 2 ==== */
+function scene2(){
+    document.getElementById("game").style.background="url('canh2.png') center/cover";
+    finalGift.style.display="block";
+    openText.style.display="block";
+    setTimeout(()=>{
+        finalGift.style.transform="translate(-50%,-50%) scale(4)";
+    },200);
+}
+
+/* ==== END ==== */
+finalGift.onclick=()=>{
+    openText.style.display="none";
+    finalGift.style.display="none";
+    music.volume=0;
+    music.play();
+    let v=setInterval(()=>{
+        if(music.volume<1) music.volume+=0.05;
+        else clearInterval(v);
+    },200);
+
+    document.getElementById("endScreen").style.display="flex";
+    document.getElementById("wishText").innerText=
+        chosen==="Thanh Vy"
+        ?"🎉 Chúc mừng sinh nhật Thanh Vy!\nMong chị 2 Thanh Vy luôn tươi cười và hạnh phúc bên gia đình hẹ hẹ hẹ\n giành được thật nhiều học bổng và những đứa 'em rơi' của chị 2 trong ktx sẽ luôn ủng hộ chị 2💖"
+        :"🎉 Chúc mừng sinh nhật Tuyết Vy!\nMong 'em bé' SNOWVY thêm tuổi mới sẽ gặt hái được nhiều may ,mắn, hạnh phúc bên gia đình\n và học giỏi. Được mọi người quan tâm cưng chiều nhiều hơn hehehe✨";
+};
+</script>
+
+</body>
+</html>
